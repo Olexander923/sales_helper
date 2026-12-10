@@ -1,0 +1,29 @@
+server:
+  port: ${SERVER_PORT:8100}
+
+spring:
+  application:
+    name: sales_helper
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+sales-helper:
+  llm:
+    # Any OpenAI-compatible Chat Completions endpoint: Cloud.ru Foundation Models, DashScope, Ollama.
+    # Empty api-key = no LLM, tips come straight from the knowledge base.
+    api-key: ${SALES_LLM_API_KEY:}
+    base-url: ${SALES_LLM_BASE_URL:https://foundation-models.api.cloud.ru/v1}
+    model: ${SALES_LLM_MODEL:ai-sage/GigaChat3-10B-A1.8B}
+    temperature: ${SALES_LLM_TEMPERATURE:0.2}
+    # Live tips are useless after a few seconds, so the budget is tight on purpose.
+    timeout-ms: ${SALES_LLM_TIMEOUT_MS:4000}
+    max-tokens: ${SALES_LLM_MAX_TOKENS:300}
+    system-prompt: ${SALES_LLM_SYSTEM_PROMPT:}
+  coach:
+    transcript-window: ${SALES_COACH_TRANSCRIPT_WINDOW:12}
+    knowledge-hits: ${SALES_COACH_KNOWLEDGE_HITS:4}
+    max-tips: ${SALES_COACH_MAX_TIPS:3}

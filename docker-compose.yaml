@@ -1,0 +1,12 @@
+name: sales_helper
+
+services:
+  sales-helper-backend:
+    build: ./backend
+    container_name: sales_helper_backend
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8100:8100"
+    restart: unless-stopped
