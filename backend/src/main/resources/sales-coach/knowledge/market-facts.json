@@ -1,0 +1,160 @@
+{
+  "version": 2,
+  "_comment": "Факты о нас и конкурентах (журнал / отраслевой портал). Ссылки и вложения — источники для анализа по критериям. Не смешивать с playbook.json.",
+  "criteria": [
+    "circulation",
+    "audience",
+    "regions",
+    "events",
+    "topics",
+    "adOpportunities",
+    "frequency",
+    "distributionChannels",
+    "readership",
+    "adPricing",
+    "usp",
+    "monthlyVisitors",
+    "uniqueVisitors",
+    "pageviews",
+    "audienceAge",
+    "visitDays",
+    "visitHours",
+    "adFormats",
+    "avgTimeOnSite",
+    "bounceRate",
+    "geoAudience",
+    "audienceRoles",
+    "industryTopics",
+    "newsletterSubscribers",
+    "socialReach",
+    "trafficSources"
+  ],
+  "criteriaByType": {
+    "magazine": [
+      { "key": "circulation", "label": "Тираж / количество экземпляров" },
+      { "key": "audience", "label": "Целевая аудитория читателей" },
+      { "key": "regions", "label": "Регионы распространения" },
+      { "key": "events", "label": "Выставки и конференции (участие / раздача)" },
+      { "key": "topics", "label": "Тематики / отрасли, которые освещает" },
+      { "key": "adOpportunities", "label": "Рекламные возможности (форматы размещения)" },
+      { "key": "frequency", "label": "Периодичность выхода" },
+      { "key": "distributionChannels", "label": "Каналы дистрибуции (подписка, розница, B2B)" },
+      { "key": "readership", "label": "Читательская аудитория (если отличается от тиража)" },
+      { "key": "adPricing", "label": "Прайс / стоимость рекламных размещений" },
+      { "key": "usp", "label": "Сильные стороны / УТП для рекламодателя" }
+    ],
+    "portal": [
+      { "key": "monthlyVisitors", "label": "Посетители в месяц" },
+      { "key": "uniqueVisitors", "label": "Уникальные посетители" },
+      { "key": "pageviews", "label": "Просмотры страниц (pageviews)" },
+      { "key": "audienceAge", "label": "Возраст аудитории" },
+      { "key": "visitDays", "label": "В какие дни заходят" },
+      { "key": "visitHours", "label": "В какие часы заходят" },
+      { "key": "adFormats", "label": "Рекламные форматы (статьи, баннеры, новости и т.д.)" },
+      { "key": "avgTimeOnSite", "label": "Среднее время на сайте" },
+      { "key": "bounceRate", "label": "Показатель отказов" },
+      { "key": "geoAudience", "label": "География аудитории" },
+      { "key": "audienceRoles", "label": "Должности / доля ЛПР (B2B-качество аудитории)" },
+      { "key": "industryTopics", "label": "Отрасли / тематики портала" },
+      { "key": "newsletterSubscribers", "label": "Подписчики рассылки" },
+      { "key": "socialReach", "label": "Охват в соцсетях" },
+      { "key": "trafficSources", "label": "Источники трафика" },
+      { "key": "adPricing", "label": "Прайс / CPM·CPC / пакеты" },
+      { "key": "usp", "label": "Сильные стороны / УТП для рекламодателя" }
+    ]
+  },
+  "ourProjects": [
+    {
+      "id": "ours-federal-magazine",
+      "name": "Федеральный журнал (наш)",
+      "mediaType": "magazine",
+      "keywords": ["регион", "распространение", "федеральн", "тираж", "охват"],
+      "summary": "Печатный федеральный журнал с дистрибуцией в десятках регионов РФ и digital-версией.",
+      "links": {
+        "website": "",
+        "mediakit": "",
+        "pdf": "",
+        "other": []
+      },
+      "attachments": [],
+      "facts": {
+        "circulation": "Ориентир по тиражу — уточнять в актуальном медиаките.",
+        "audience": "ЛПР и специалисты отраслей; закупщики и маркетологи.",
+        "regions": "Москва, СПб, ЦФО, ПФО, Урал, Сибирь — около 40 регионов.",
+        "events": "Раздача и партнёрство на отраслевых выставках (список в медиаките).",
+        "topics": "Отраслевая повестка издания — по рубрикам номера.",
+        "adOpportunities": "Полоса, разворот, спецпроект, вклейка, digital-пакет.",
+        "frequency": "Ежемесячно",
+        "distributionChannels": "Розница, подписка, B2B-рассылка, сайт/PDF",
+        "readership": "",
+        "adPricing": "Прайс в коммерческом предложении",
+        "usp": "Единый федеральный носитель: один макет — охват по сети регионов"
+      },
+      "rawText": "Наш журнал — федеральное издание. Распространение: Москва, Санкт-Петербург и регионы ЦФО, ПФО, Урала и Сибири (ориентир ~40 субъектов)."
+    }
+  ],
+  "competitors": [
+    {
+      "id": "comp-regional-press",
+      "name": "Региональная пресса N",
+      "mediaType": "magazine",
+      "keywords": ["регион", "конкурент", "локальн", "московск", "распространение"],
+      "summary": "Сильный локальный игрок: глубокий охват Москвы и МО, слабее федеральная сеть.",
+      "links": {
+        "website": "",
+        "mediakit": "",
+        "pdf": "",
+        "other": []
+      },
+      "attachments": [],
+      "facts": {
+        "circulation": "",
+        "audience": "Массовая городская аудитория МО",
+        "regions": "Москва и Московская область",
+        "events": "",
+        "topics": "Локальная / городская повестка",
+        "adOpportunities": "Полосы и локальные спецпроекты",
+        "frequency": "Еженедельно",
+        "distributionChannels": "Розница МО",
+        "readership": "",
+        "adPricing": "Часто дешевле на локальных размещениях в МО",
+        "usp": "Плотность покрытия Москвы/МО и частота выхода"
+      },
+      "rawText": "Конкурент «Региональная пресса N»: сильные позиции в Москве и МО."
+    },
+    {
+      "id": "comp-digital-only",
+      "name": "Digital Media Pro",
+      "mediaType": "portal",
+      "keywords": ["digital", "онлайн", "сайт", "баннер", "интернет"],
+      "summary": "Отраслевой/рекламный digital: баннеры и native, без печатной дистрибуции.",
+      "links": {
+        "website": "",
+        "mediakit": "",
+        "pdf": "",
+        "other": []
+      },
+      "attachments": [],
+      "facts": {
+        "monthlyVisitors": "",
+        "uniqueVisitors": "",
+        "pageviews": "",
+        "audienceAge": "",
+        "visitDays": "",
+        "visitHours": "",
+        "adFormats": "Баннеры, native, email",
+        "avgTimeOnSite": "",
+        "bounceRate": "",
+        "geoAudience": "Геотаргет по IP",
+        "audienceRoles": "",
+        "industryTopics": "",
+        "newsletterSubscribers": "",
+        "socialReach": "",
+        "trafficSources": "",
+        "adPricing": "Гибкий CPM, часто дешевле входа",
+        "usp": "Быстрый запуск кампании и точный digital-таргет"
+      },
+      "rawText": "Digital Media Pro — чисто онлайн. Нет печатного федерального журнала."
+    }
+  ]
+}

@@ -2,11 +2,20 @@ name: sales_helper
 
 services:
   sales-helper-backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: sales_helper_backend
     env_file:
       - path: .env
         required: false
+    environment:
+      SALES_DATA_DIR: /data
+    volumes:
+      - sales-helper-data:/data
     ports:
       - "8100:8100"
     restart: unless-stopped
+
+volumes:
+  sales-helper-data:

@@ -1,10 +1,13 @@
 package com.shadrin.sales_helper.coach;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shadrin.sales_helper.admin.AdminProperties;
 import com.shadrin.sales_helper.llm.LlmClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.List;
 
 import static com.shadrin.sales_helper.coach.TranscriptSegment.Speaker.CLIENT;
@@ -13,17 +16,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TipEngineServiceTest {
 
+    @TempDir
+    Path tempDir;
+
     private TipEngineService engine;
+    private AdminProperties adminProperties;
 
     @BeforeEach
     void setUp() {
         ObjectMapper objectMapper = new ObjectMapper();
-        SalesKnowledgeBase knowledgeBase = new SalesKnowledgeBase(objectMapper);
+        adminProperties = new AdminProperties("test-token", tempDir.toString());
+        SalesKnowledgeBase knowledgeBase = new SalesKnowledgeBase(objectMapper, adminProperties);
         knowledgeBase.load();
         assertThat(knowledgeBase.size()).isPositive();
 
-        LlmClient disabledLlm = new LlmClient("", "http://localhost", "test", 0.2, 1000, 100);
-        engine = new TipEngineService(disabledLlm, new CoachPromptLoader(""), knowledgeBase, objectMapper, 4, 3);
+        LlmClient disabledLlm = new LlmClient("", "http://localhost", "test", 0.2, 1000, 100, 90000, 2500);
+        engine = new TipEngineService(
+                disabledLlm,
+                new CoachPromptLoader("", adminProperties),
+                knowledgeBase,
+                objectMapper,
+                4,
+                3
+        );
     }
 
     @Test
@@ -55,6 +70,8 @@ class TipEngineServiceTest {
                 List.of()
         );
         assertThat(prompt).contains("Клиент: Пришлите КП на почту").contains("Подходящих записей нет");
-        assertThat(new CoachPromptLoader("").systemPrompt()).contains("Live Tip").contains("\"tips\"");
+        assertThat(new CoachPromptLoader("", adminProperties).systemPrompt())
+                .contains("Live Tip")
+                .contains("\"tips\"");
     }
 }

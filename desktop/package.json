@@ -2,12 +2,58 @@
   "name": "sales-helper-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Overlay with live sales tips for Windows (next to Zoiper)",
-  "main": "src/main.js",
+  "description": "Sales Helper — desktop UI for live call coaching (Windows)",
+  "author": "sales_helper",
+  "main": "electron/main.js",
   "scripts": {
-    "start": "electron ."
+    "dev": "concurrently -k \"vite\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "start": "npm run dev",
+    "build": "vite build",
+    "dist": "npm run build && electron-builder --win zip",
+    "dist:nsis": "npm run build && electron-builder --win nsis",
+    "dist:dir": "npm run build && electron-builder --win dir"
+  },
+  "build": {
+    "appId": "com.shadrin.saleshelper",
+    "productName": "Sales Helper",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Sales Helper"
+    }
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "electron": "^33.2.0"
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "vite": "^5.4.11",
+    "wait-on": "^8.0.1"
   }
 }

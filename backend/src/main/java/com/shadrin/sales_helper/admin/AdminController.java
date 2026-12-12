@@ -1,0 +1,146 @@
+package com.shadrin.sales_helper.admin;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/admin")
+@RequiredArgsConstructor
+public class AdminController {
+
+    private final PlaybookAdminService playbookAdminService;
+    private final MarketFactsAdminService marketFactsAdminService;
+    private final MarketFactsAnalyzeService marketFactsAnalyzeService;
+    private final RulesAdminService rulesAdminService;
+    private final CallLogService callLogService;
+
+    @GetMapping("/health")
+    public Map<String, String> health() {
+        return Map.of("status", "ok");
+    }
+
+    @GetMapping("/playbook")
+    public PlaybookDocument playbook() throws IOException {
+        return playbookAdminService.get();
+    }
+
+    @PutMapping("/playbook")
+    public PlaybookDocument savePlaybook(@RequestBody PlaybookDocument body) {
+        try {
+            return playbookAdminService.save(body);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
+    }
+
+    @GetMapping("/market-facts")
+    public MarketFactsDocument marketFacts() throws IOException {
+        return marketFactsAdminService.get();
+    }
+
+    @PutMapping("/market-facts")
+    public MarketFactsDocument saveMarketFacts(@RequestBody MarketFactsDocument body) {
+        try {
+            return marketFactsAdminService.save(body);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
+    }
+
+    @PostMapping("/market-facts/analyze")
+    public MarketFactsAnalyzeService.AnalyzeResponse analyzeMarketFacts(
+            @RequestBody MarketFactsAnalyzeService.AnalyzeRequest body
+    ) {
+        try {
+            return marketFactsAnalyzeService.analyze(body);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
+    }
+
+    @PostMapping("/market-facts/attachments")
+    public MarketFactsDocument.AttachmentDto uploadAttachment(
+            @RequestParam("cardId") String cardId,
+            @RequestParam("file") MultipartFile file
+    ) {
+        try {
+            return marketFactsAdminService.storeAttachment(cardId, file);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
+    }
+
+    @GetMapping("/market-facts/attachments/{cardId}/{storedName}")
+    public ResponseEntity<Resource> downloadAttachment(
+            @PathVariable String cardId,
+            @PathVariable String storedName
+    ) {
+        try {
+            Path path = marketFactsAdminService.resolveAttachment(cardId, storedName);
+            Resource resource = new FileSystemResource(path);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + path.getFileName() + "\"")
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .body(resource);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        }
+    }
+
+    @GetMapping("/rules")
+    public RulesAdminService.RulesDto rules() throws IOException {
+        return rulesAdminService.get();
+    }
+
+    @PutMapping("/rules")
+    public RulesAdminService.RulesDto saveRules(@RequestBody RulesAdminService.RulesDto body) {
+        try {
+            return rulesAdminService.save(body);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
+    }
+
+    @GetMapping("/calls")
+    public List<CallLogRecord.Summary> calls() {
+        return callLogService.list();
+    }
+
+    @GetMapping("/calls/{id}")
+    public CallLogRecord call(@PathVariable String id) {
+        return callLogService.get(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "call not found"));
+    }
+}

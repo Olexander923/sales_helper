@@ -2,6 +2,7 @@ package com.shadrin.sales_helper.coach;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shadrin.sales_helper.admin.AdminProperties;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +10,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -37,17 +40,33 @@ public class SalesKnowledgeBase {
     public record Hit(Entry entry, int score) {}
 
     private final ObjectMapper objectMapper;
-    private List<Entry> entries = List.of();
+    private final AdminProperties adminProperties;
+    private volatile List<Entry> entries = List.of();
 
     @PostConstruct
     void load() {
-        try (InputStream input = new ClassPathResource(RESOURCE).getInputStream()) {
-            entries = parse(objectMapper.readTree(input));
-            log.info("Sales knowledge base loaded: {} entries", entries.size());
+        try {
+            Path override = Path.of(adminProperties.dataDir()).resolve("playbook.json");
+            if (Files.isRegularFile(override)) {
+                try (InputStream input = Files.newInputStream(override)) {
+                    entries = parse(objectMapper.readTree(input));
+                    log.info("Sales knowledge base loaded from {}: {} entries", override, entries.size());
+                    return;
+                }
+            }
+            try (InputStream input = new ClassPathResource(RESOURCE).getInputStream()) {
+                entries = parse(objectMapper.readTree(input));
+                log.info("Sales knowledge base loaded: {} entries", entries.size());
+            }
         } catch (Exception ex) {
-            log.error("Failed to load {}: {}", RESOURCE, ex.getMessage());
+            log.error("Failed to load playbook: {}", ex.getMessage());
             entries = List.of();
         }
+    }
+
+    public synchronized void reloadFrom(JsonNode root) {
+        entries = parse(root);
+        log.info("Sales knowledge base reloaded: {} entries", entries.size());
     }
 
     static List<Entry> parse(JsonNode root) {

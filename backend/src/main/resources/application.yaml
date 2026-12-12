@@ -1,9 +1,16 @@
 server:
   port: ${SERVER_PORT:8100}
+  error:
+    include-message: always
+    include-binding-errors: always
 
 spring:
   application:
     name: sales_helper
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
 
 management:
   endpoints:
@@ -12,6 +19,11 @@ management:
         include: health,info
 
 sales-helper:
+  admin:
+    # Bearer token for /api/admin/**. Empty = admin API unavailable.
+    token: ${SALES_ADMIN_TOKEN:}
+    # Mutable playbook / AGENTS.md / call logs (Docker volume).
+    data-dir: ${SALES_DATA_DIR:./data}
   llm:
     # Any OpenAI-compatible Chat Completions endpoint: Cloud.ru Foundation Models, DashScope, Ollama.
     # Empty api-key = no LLM, tips come straight from the knowledge base.
@@ -22,8 +34,16 @@ sales-helper:
     # Live tips are useless after a few seconds, so the budget is tight on purpose.
     timeout-ms: ${SALES_LLM_TIMEOUT_MS:4000}
     max-tokens: ${SALES_LLM_MAX_TOKENS:300}
+    # Admin «Анализировать» (ссылки/медиакит) — дольше и больше токенов.
+    analyze-timeout-ms: ${SALES_LLM_ANALYZE_TIMEOUT_MS:90000}
+    analyze-max-tokens: ${SALES_LLM_ANALYZE_MAX_TOKENS:2500}
     system-prompt: ${SALES_LLM_SYSTEM_PROMPT:}
   coach:
     transcript-window: ${SALES_COACH_TRANSCRIPT_WINDOW:12}
     knowledge-hits: ${SALES_COACH_KNOWLEDGE_HITS:4}
     max-tips: ${SALES_COACH_MAX_TIPS:3}
+  vosk:
+    # Free offline Russian STT. Model directory must contain am/, conf/, graph/, ivector/.
+    enabled: ${VOSK_ENABLED:true}
+    model-path: ${VOSK_MODEL_PATH:/models/vosk-model-small-ru-0.22}
+    sample-rate: ${VOSK_SAMPLE_RATE:16000}

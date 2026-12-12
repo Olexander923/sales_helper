@@ -3,7 +3,7 @@
 ## Решения
 
 - Приложение с нуля, из equipment_order_tool переносим только LLM-паттерны: OpenAI-compatible клиент, правила в `AGENTS.md` + skills, база знаний в JSON.
-- STT: Yandex SpeechKit streaming (gRPC v3), ключи только на бэкенде.
+- STT: Vosk offline (`vosk-model-small-ru-0.22`), бесплатно, без облачных ключей.
 - LLM: Qwen / GigaChat через Cloud.ru Foundation Models (данные звонков остаются в РФ). DashScope — только для экспериментов без персональных данных.
 - Диаризация по каналам: микрофон = менеджер, loopback Zoiper = клиент. Два потока в SpeechKit, ML-диаризация не нужна.
 - В живом звонке нет tool-loop: один вызов модели на реплику, бюджет ≤ 4 с; при сбое подсказка из плейбука.
@@ -11,9 +11,10 @@
 ## Неделя 1 — аудио и STT
 
 - [x] Каркас: backend (WebSocket `/ws/call`, tip engine), Electron-оверлей
-- [ ] Electron: захват микрофона + WASAPI loopback (Zoiper), PCM 16 kHz mono, бинарные фреймы на бэкенд
-- [ ] Backend: прокси в SpeechKit streaming, два канала, partial/final сегменты
-- [ ] Замер задержки «конец фразы → текст»
+- [x] Electron: захват микрофона (AudioWorklet) + WASAPI loopback через ffmpeg (`loopback`), PCM 16 kHz mono, бинарные фреймы на бэкенд
+- [x] Backend: Vosk streaming STT, два канала, partial/final → tip engine
+- [x] Замер: `sttLatencyMs` в transcript + `POST /api/stt/smoke` (`phraseEndToTextMs`)
+- [ ] Проверка на Windows-ПК с Zoiper + ffmpeg в PATH
 
 ## Неделя 2 — подсказки
 
@@ -30,8 +31,8 @@
 
 ## Неделя 4 — админка и пилот
 
-- [ ] Веб-админка (`admin/`): редактирование плейбука и правил, просмотр звонков
-- [ ] Авторизация менеджеров
+- [x] Веб-админка (`admin/`): редактирование плейбука и правил, просмотр звонков
+- [x] Авторизация админки (Bearer `SALES_ADMIN_TOKEN`); менеджеры десктопа — отдельно
 - [ ] Пилот: 2–3 менеджера
 
 ## Недели 5–6 — стабилизация
@@ -44,5 +45,5 @@
 - Доступ к Salesap API
 - Тестовый Zoiper-аккаунт
 - Скрипты продаж и список возражений с ответами
-- Ключи: Cloud.ru Foundation Models (или DashScope), Yandex Cloud (SpeechKit, folder id)
+- Ключ Cloud.ru Foundation Models (для подсказок LLM; STT бесплатный локальный)
 - Windows-ПК для теста оверлея
