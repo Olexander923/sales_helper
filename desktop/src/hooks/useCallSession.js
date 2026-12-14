@@ -24,10 +24,15 @@ export function useCallSession() {
   const [tips, setTips] = useState([]);
   const [selectedTipId, setSelectedTipId] = useState(null);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [wsUrl, setWsUrl] = useState(() => api()?.backendWsUrl || 'ws://localhost:8100/ws/call');
+  const [wsUrl, setWsUrl] = useState(
+    () => api()?.backendWsUrl || 'ws://176.108.247.210/ws/call'
+  );
+  const [selectedProject, setSelectedProjectState] = useState(null);
 
   const socketRef = useRef(null);
+  const selectedProjectRef = useRef(null);
   const micStreamRef = useRef(null);
+  const clientStreamRef = useRef(null);
   const micContextRef = useRef(null);
   const stopLoopbackRef = useRef(null);
   const capturingRef = useRef(false);
@@ -70,6 +75,25 @@ export function useCallSession() {
     }
   }, []);
 
+  const sendProjectSelection = useCallback((project) => {
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({
+        type: 'set_project',
+        projectId: project?.id || null,
+      }));
+    }
+  }, []);
+
+  const setSelectedProject = useCallback((project) => {
+    selectedProjectRef.current = project;
+    setSelectedProjectState(project);
+    sendProjectSelection(project);
+    if (project) {
+      setStatusMessage(`Шаблон: ${project.name}`);
+    }
+  }, [sendProjectSelection]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -86,6 +110,9 @@ export function useCallSession() {
         if (!cancelled) {
           setOnline(true);
           setErrorMessage('');
+          if (selectedProjectRef.current) {
+            sendProjectSelection(selectedProjectRef.current);
+          }
         }
       };
       socket.onclose = () => {
@@ -160,7 +187,18 @@ export function useCallSession() {
         socketRef.current = null;
       }
     };
-  }, [wsUrl]);
+  }, [wsUrl, sendProjectSelection]);
+
+  const ensureAudioContext = useCallback(async () => {
+    if (micContextRef.current) {
+      return micContextRef.current;
+    }
+    const ctx = new AudioContext();
+    micContextRef.current = ctx;
+    const workletUrl = new URL('pcm-worklet.js', window.location.href).href;
+    await ctx.audioWorklet.addModule(workletUrl);
+    return ctx;
+  }, []);
 
   const startMic = useCallback(async () => {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -172,18 +210,58 @@ export function useCallSession() {
       },
     });
     micStreamRef.current = stream;
-    const ctx = new AudioContext();
-    micContextRef.current = ctx;
-    // Vite serves public/ at root; in Electron file:// build it is relative to index.html
-    const workletUrl = new URL('pcm-worklet.js', window.location.href).href;
-    await ctx.audioWorklet.addModule(workletUrl);
+    const ctx = await ensureAudioContext();
     const source = ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(ctx, 'pcm-capture-processor', {
       processorOptions: { sampleRate: 16000 },
     });
     node.port.onmessage = (event) => sendPcm(CHANNEL_MANAGER, event.data);
     source.connect(node);
-  }, [sendPcm]);
+  }, [ensureAudioContext, sendPcm]);
+
+  /**
+   * Client channel = system playback (softphone) via Electron native loopback.
+   * No ffmpeg — upstream Windows builds do not ship wasapi indev.
+   */
+  const startClientLoopback = useCallback(async () => {
+    const attempts = [
+      { video: true, audio: true },
+      {
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      },
+      { video: { width: 1, height: 1 }, audio: true },
+    ];
+    let stream = null;
+    let lastErr = null;
+    for (const constraints of attempts) {
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (err?.name === 'NotAllowedError') {
+          throw err;
+        }
+      }
+    }
+    if (!stream) {
+      throw lastErr || new Error('getDisplayMedia failed');
+    }
+    stream.getVideoTracks().forEach((track) => track.stop());
+    if (!stream.getAudioTracks().length) {
+      stream.getTracks().forEach((track) => track.stop());
+      throw new Error('Системный звук недоступен (loopback)');
+    }
+    clientStreamRef.current = stream;
+    const ctx = await ensureAudioContext();
+    const source = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, 'pcm-capture-processor', {
+      processorOptions: { sampleRate: 16000 },
+    });
+    node.port.onmessage = (event) => sendPcm(CHANNEL_CLIENT, event.data);
+    source.connect(node);
+  }, [ensureAudioContext, sendPcm]);
 
   const stopCapture = useCallback(async () => {
     capturingRef.current = false;
@@ -197,8 +275,12 @@ export function useCallSession() {
       stopLoopbackRef.current = null;
     }
     const helper = api();
-    if (helper) {
+    if (helper?.stopLoopback) {
       await helper.stopLoopback();
+    }
+    if (clientStreamRef.current) {
+      clientStreamRef.current.getTracks().forEach((track) => track.stop());
+      clientStreamRef.current = null;
     }
     if (micStreamRef.current) {
       micStreamRef.current.getTracks().forEach((track) => track.stop());
@@ -226,23 +308,9 @@ export function useCallSession() {
 
     try {
       await startMic();
-      const helper = api();
-      if (!helper) {
-        setStatusMessage('mic ok · Electron API недоступен');
-        return;
-      }
-      const loopback = await helper.startLoopback();
-      if (loopback.ok) {
-        stopLoopbackRef.current = helper.onLoopbackPcm((chunk) => sendPcm(CHANNEL_CLIENT, chunk));
-        helper.onLoopbackError((message) => {
-          setStatusMessage(`loopback: ${message}`);
-        });
-        setStatusMessage('mic + WASAPI loopback');
-      } else {
-        setStatusMessage(
-          `mic ok · loopback: ${loopback.reason || 'off'} (нужны Windows + ffmpeg в PATH)`,
-        );
-      }
+      setStatusMessage('mic ok · подключаю звук звонилки…');
+      await startClientLoopback();
+      setStatusMessage('mic + системный loopback');
     } catch (err) {
       capturingRef.current = false;
       setCapturing(false);
@@ -253,7 +321,7 @@ export function useCallSession() {
       setErrorMessage(`захват: ${err.message || err}`);
       setStatusMessage('');
     }
-  }, [sendPcm, startMic]);
+  }, [startClientLoopback, startMic]);
 
   const toggleConversation = useCallback(async () => {
     if (capturingRef.current) {
@@ -280,6 +348,8 @@ export function useCallSession() {
     setSelectedTipId,
     elapsedLabel: formatElapsed(elapsedSec),
     wsUrl,
+    selectedProject,
+    setSelectedProject,
     toggleConversation,
     sendSegment,
     stopCapture,

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { TemplateModal } from './TemplateModal';
+import { fetchProjects } from '../api/projects';
 
 export function CallScreen({ session }) {
   const {
@@ -15,9 +17,44 @@ export function CallScreen({ session }) {
     elapsedLabel,
     toggleConversation,
     sendSegment,
+    wsUrl,
+    selectedProject,
+    setSelectedProject,
   } = session;
 
   const [devText, setDevText] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [projects, setProjects] = useState([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState('');
+
+  useEffect(() => {
+    if (!modalOpen) {
+      return;
+    }
+    let cancelled = false;
+    setProjectsLoading(true);
+    setProjectsError('');
+    fetchProjects(wsUrl)
+      .then((data) => {
+        if (!cancelled) {
+          setProjects(Array.isArray(data) ? data : []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setProjectsError(err.message || 'Не удалось загрузить проекты');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setProjectsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [modalOpen, wsUrl]);
 
   const onDevSubmit = (event) => {
     event.preventDefault();
@@ -29,11 +66,21 @@ export function CallScreen({ session }) {
     setDevText('');
   };
 
+  const onSelectProject = (project) => {
+    setSelectedProject(project);
+    setModalOpen(false);
+  };
+
   return (
     <div className="call-screen">
       <header className="toolbar">
-        <button type="button" className="btn-template" disabled title="Скоро">
-          Выбрать шаблон
+        <button
+          type="button"
+          className={`btn-template ${selectedProject ? 'has-project' : ''}`}
+          onClick={() => setModalOpen(true)}
+          title={selectedProject ? selectedProject.name : 'Выбрать шаблон проекта'}
+        >
+          {selectedProject ? selectedProject.name : 'Выбрать шаблон'}
         </button>
 
         <div className="toolbar-controls">
@@ -154,6 +201,16 @@ export function CallScreen({ session }) {
           →
         </button>
       </form>
+
+      <TemplateModal
+        open={modalOpen}
+        projects={projects}
+        loading={projectsLoading}
+        error={projectsError}
+        selectedId={selectedProject?.id}
+        onSelect={onSelectProject}
+        onClose={() => setModalOpen(false)}
+      />
     </div>
   );
 }

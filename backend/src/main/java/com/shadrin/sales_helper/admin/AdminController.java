@@ -7,6 +7,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,6 +35,7 @@ public class AdminController {
     private final MarketFactsAnalyzeService marketFactsAnalyzeService;
     private final RulesAdminService rulesAdminService;
     private final CallLogService callLogService;
+    private final CallUploadService callUploadService;
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -142,5 +145,65 @@ public class AdminController {
     public CallLogRecord call(@PathVariable String id) {
         return callLogService.get(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "call not found"));
+    }
+
+    @GetMapping("/call-uploads")
+    public List<CallUploadRecord.Summary> callUploads() {
+        return callUploadService.list();
+    }
+
+    @GetMapping("/call-uploads/{id}")
+    public CallUploadRecord callUpload(@PathVariable String id) {
+        return callUploadService.get(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "upload not found"));
+    }
+
+    @PostMapping("/call-uploads")
+    public CallUploadRecord uploadCall(@RequestParam("file") MultipartFile file) {
+        try {
+            return callUploadService.upload(file);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
+    }
+
+    @PostMapping("/call-uploads/{id}/reanalyze")
+    public CallUploadRecord reanalyzeCall(@PathVariable String id) {
+        try {
+            return callUploadService.reanalyze(id);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
+        }
+    }
+
+    @PostMapping("/call-uploads/{id}/apply-playbook")
+    public CallUploadRecord applyCallPlaybook(
+            @PathVariable String id,
+            @RequestBody(required = false) CallUploadService.ApplyRequest body
+    ) {
+        try {
+            List<String> entryIds = body == null ? List.of() : body.entryIds();
+            return callUploadService.applyPlaybook(id, entryIds);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
+    }
+
+    @DeleteMapping("/call-uploads/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCallUpload(@PathVariable String id) {
+        try {
+            callUploadService.delete(id);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage());
+        }
     }
 }

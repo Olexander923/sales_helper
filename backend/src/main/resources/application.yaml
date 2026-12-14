@@ -9,8 +9,8 @@ spring:
     name: sales_helper
   servlet:
     multipart:
-      max-file-size: 25MB
-      max-request-size: 30MB
+      max-file-size: 80MB
+      max-request-size: 85MB
 
 management:
   endpoints:
@@ -35,13 +35,18 @@ sales-helper:
     timeout-ms: ${SALES_LLM_TIMEOUT_MS:4000}
     max-tokens: ${SALES_LLM_MAX_TOKENS:300}
     # Admin «Анализировать» (ссылки/медиакит) — дольше и больше токенов.
-    analyze-timeout-ms: ${SALES_LLM_ANALYZE_TIMEOUT_MS:90000}
-    analyze-max-tokens: ${SALES_LLM_ANALYZE_MAX_TOKENS:2500}
+    analyze-timeout-ms: ${SALES_LLM_ANALYZE_TIMEOUT_MS:120000}
+    # Call/MP3 analysis needs a complete JSON; 2500 often truncates mid-array.
+    analyze-max-tokens: ${SALES_LLM_ANALYZE_MAX_TOKENS:4500}
     system-prompt: ${SALES_LLM_SYSTEM_PROMPT:}
   coach:
     transcript-window: ${SALES_COACH_TRANSCRIPT_WINDOW:12}
     knowledge-hits: ${SALES_COACH_KNOWLEDGE_HITS:4}
+    fact-hits: ${SALES_COACH_FACT_HITS:3}
     max-tips: ${SALES_COACH_MAX_TIPS:3}
+    # Live tip antispam: min gap between tip pushes + how many recent tips to suppress.
+    tip-cooldown-ms: ${SALES_COACH_TIP_COOLDOWN_MS:12000}
+    tip-dedup-size: ${SALES_COACH_TIP_DEDUP_SIZE:8}
   vosk:
     # Free offline Russian STT. Model directory must contain am/, conf/, graph/, ivector/.
     enabled: ${VOSK_ENABLED:true}

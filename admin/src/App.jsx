@@ -4,14 +4,14 @@ import { Login } from './pages/Login';
 import { PlaybookPage } from './pages/PlaybookPage';
 import { FactsPage } from './pages/FactsPage';
 import { RulesPage } from './pages/RulesPage';
-import { CallsPage } from './pages/CallsPage';
+import { CallUploadPage } from './pages/CallUploadPage';
 
 const TABS = [
   { id: 'playbook', label: 'Плейбук' },
   { id: 'competitors', label: 'Конкуренты' },
   { id: 'our-projects', label: 'Наши проекты' },
   { id: 'rules', label: 'Правила' },
-  { id: 'calls', label: 'Звонки' },
+  { id: 'call-uploads', label: 'Загрузка и анализ звонков' },
 ];
 
 export default function App() {
@@ -128,7 +128,7 @@ export default function App() {
         {tab === 'competitors' && <FactsPage kind="competitors" />}
         {tab === 'our-projects' && <FactsPage kind="ourProjects" />}
         {tab === 'rules' && <RulesPage />}
-        {tab === 'calls' && <CallsPage />}
+        {tab === 'call-uploads' && <CallUploadPage />}
       </main>
     </div>
   );

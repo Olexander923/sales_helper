@@ -52,6 +52,25 @@ public class PlaybookAdminService {
         );
     }
 
+    /**
+     * Merge draft entries from call analysis into the live playbook (replace same id).
+     */
+    public PlaybookDocument appendEntries(List<PlaybookDocument.PlaybookEntryDto> incoming) throws IOException {
+        if (incoming == null || incoming.isEmpty()) {
+            throw new IllegalArgumentException("нет записей для добавления");
+        }
+        PlaybookDocument current = get();
+        List<PlaybookDocument.PlaybookEntryDto> merged = new ArrayList<>(current.entries());
+        for (PlaybookDocument.PlaybookEntryDto entry : incoming) {
+            if (entry == null || entry.id() == null || entry.id().isBlank()) {
+                continue;
+            }
+            merged.removeIf(e -> e.id().equals(entry.id()));
+            merged.add(entry);
+        }
+        return save(new PlaybookDocument(current.version(), current.comment(), merged));
+    }
+
     public PlaybookDocument save(PlaybookDocument document) throws IOException {
         validate(document);
         ObjectNode root = objectMapper.createObjectNode();

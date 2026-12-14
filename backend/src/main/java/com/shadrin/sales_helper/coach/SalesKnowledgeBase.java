@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Keyword-scored playbook (objections, script steps). Same approach as the AUMI
- * user-assistant knowledge topics; to be replaced by vector search once real scripts arrive.
+ * Playbook retrieval: keyword hits + lightweight local text similarity (char 3-gram cosine).
+ * Acts as the RAG retrieval layer until pgvector/embeddings are wired.
  */
 @Slf4j
 @Component
@@ -37,10 +37,12 @@ public class SalesKnowledgeBase {
             String response
     ) {}
 
+    /** @param score combined retrieval score (keyword + semantic), higher is better */
     public record Hit(Entry entry, int score) {}
 
     private final ObjectMapper objectMapper;
     private final AdminProperties adminProperties;
+    private final PlaybookTextIndex textIndex = new PlaybookTextIndex();
     private volatile List<Entry> entries = List.of();
 
     @PostConstruct
@@ -50,12 +52,14 @@ public class SalesKnowledgeBase {
             if (Files.isRegularFile(override)) {
                 try (InputStream input = Files.newInputStream(override)) {
                     entries = parse(objectMapper.readTree(input));
+                    textIndex.rebuild(entries);
                     log.info("Sales knowledge base loaded from {}: {} entries", override, entries.size());
                     return;
                 }
             }
             try (InputStream input = new ClassPathResource(RESOURCE).getInputStream()) {
                 entries = parse(objectMapper.readTree(input));
+                textIndex.rebuild(entries);
                 log.info("Sales knowledge base loaded: {} entries", entries.size());
             }
         } catch (Exception ex) {
@@ -66,6 +70,7 @@ public class SalesKnowledgeBase {
 
     public synchronized void reloadFrom(JsonNode root) {
         entries = parse(root);
+        textIndex.rebuild(entries);
         log.info("Sales knowledge base reloaded: {} entries", entries.size());
     }
 
@@ -91,18 +96,29 @@ public class SalesKnowledgeBase {
         if (normalized.isBlank()) {
             return List.of();
         }
-        return entries.stream()
-                .map(entry -> new Hit(entry, score(entry, normalized)))
-                .filter(hit -> hit.score() > 0)
-                .sorted(Comparator.comparingInt(Hit::score).reversed())
-                .limit(limit)
-                .toList();
+        List<Hit> hits = new ArrayList<>();
+        for (Entry entry : entries) {
+            int keyword = keywordScore(entry, normalized);
+            double semantic = textIndex.similarity(normalized, entry.id());
+            // Scale cosine [0..1] into integer points; require some signal.
+            int semanticPoints = (int) Math.round(semantic * 10);
+            int score = keyword + semanticPoints;
+            if (keyword == 0 && semantic < 0.12) {
+                continue;
+            }
+            if (score <= 0) {
+                continue;
+            }
+            hits.add(new Hit(entry, score));
+        }
+        hits.sort(Comparator.comparingInt(Hit::score).reversed());
+        return hits.size() <= limit ? List.copyOf(hits) : List.copyOf(hits.subList(0, limit));
     }
 
-    private static int score(Entry entry, String normalized) {
+    private static int keywordScore(Entry entry, String normalized) {
         int score = 0;
         for (String keyword : entry.keywords()) {
-            if (normalized.contains(keyword)) {
+            if (keyword != null && !keyword.isBlank() && normalized.contains(keyword)) {
                 score += keyword.contains(" ") ? 3 : 2;
             }
         }

@@ -13,6 +13,8 @@ services:
       SALES_DATA_DIR: /data
     volumes:
       - sales-helper-data:/data
+      # Host copy of Electron installers (publish-desktop.sh also docker-cp's here).
+      - ./desktop-updates:/data/desktop-updates
     ports:
       - "8100:8100"
     restart: unless-stopped

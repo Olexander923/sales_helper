@@ -26,5 +26,10 @@ public class AdminWebConfig implements WebMvcConfigurer {
                 .allowedMethods("GET", "PUT", "POST", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(false);
+        registry.addMapping("/api/projects/**")
+                .allowedOriginPatterns("*")
+                .allowedMethods("GET", "OPTIONS")
+                .allowedHeaders("*")
+                .allowCredentials(false);
     }
 }

@@ -6,6 +6,7 @@ import com.shadrin.sales_helper.admin.CallLogRecord;
 import com.shadrin.sales_helper.admin.CallLogService;
 import com.shadrin.sales_helper.coach.CallSession;
 import com.shadrin.sales_helper.coach.CoachTip;
+import com.shadrin.sales_helper.coach.TipAntiSpam;
 import com.shadrin.sales_helper.coach.TipEngineService;
 import com.shadrin.sales_helper.coach.TipResult;
 import com.shadrin.sales_helper.coach.TranscriptSegment;
@@ -53,6 +54,8 @@ public class CallWebSocketHandler extends AbstractWebSocketHandler {
     private final ObjectMapper objectMapper;
     private final CallLogService callLogService;
     private final int transcriptWindow;
+    private final long tipCooldownMs;
+    private final int tipDedupSize;
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
 
@@ -75,20 +78,25 @@ public class CallWebSocketHandler extends AbstractWebSocketHandler {
             SttSessionFactory sttSessions,
             ObjectMapper objectMapper,
             CallLogService callLogService,
-            @Value("${sales-helper.coach.transcript-window:12}") int transcriptWindow
+            @Value("${sales-helper.coach.transcript-window:12}") int transcriptWindow,
+            @Value("${sales-helper.coach.tip-cooldown-ms:12000}") long tipCooldownMs,
+            @Value("${sales-helper.coach.tip-dedup-size:8}") int tipDedupSize
     ) {
         this.tipEngine = tipEngine;
         this.sttSessions = sttSessions;
         this.objectMapper = objectMapper;
         this.callLogService = callLogService;
         this.transcriptWindow = transcriptWindow;
+        this.tipCooldownMs = tipCooldownMs;
+        this.tipDedupSize = tipDedupSize;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_BYTES);
         CallLogService.Buffer buffer = new CallLogService.Buffer(session.getId());
-        connections.put(session.getId(), new Connection(safe, new CallSession(transcriptWindow), buffer));
+        CallSession call = new CallSession(transcriptWindow, new TipAntiSpam(tipCooldownMs, tipDedupSize));
+        connections.put(session.getId(), new Connection(safe, call, buffer));
         log.info("Call session {} opened (vosk={})", session.getId(), sttSessions.isConfigured());
     }
 
@@ -112,6 +120,16 @@ public class CallWebSocketHandler extends AbstractWebSocketHandler {
         }
         if ("ping".equals(type)) {
             send(connection.socket, Map.of("type", "pong"));
+            return;
+        }
+        if ("set_project".equals(type)) {
+            String projectId = node.path("projectId").asText(null);
+            connection.call.setProjectId(projectId);
+            send(connection.socket, Map.of(
+                    "type", "project",
+                    "projectId", projectId == null ? "" : projectId,
+                    "ok", true
+            ));
         }
     }
 
@@ -196,6 +214,8 @@ public class CallWebSocketHandler extends AbstractWebSocketHandler {
         }
         if (segment.isFinal()
                 && segment.speaker() == TranscriptSegment.Speaker.CLIENT
+                && !connection.call.antiSpam().isFiller(segment.text())
+                && !connection.call.antiSpam().cooldownActive(System.currentTimeMillis())
                 && connection.call.tryStartTip()) {
             executor.submit(() -> runTips(connection));
         }
@@ -204,15 +224,21 @@ public class CallWebSocketHandler extends AbstractWebSocketHandler {
     private void runTips(Connection connection) {
         do {
             try {
-                TipResult result = tipEngine.suggest(connection.call.window());
+                TipResult result = tipEngine.suggest(connection.call.window(), connection.call.projectId());
+                List<CoachTip> tips = connection.call.antiSpam().filter(result.tips());
+                if (tips.isEmpty()) {
+                    continue;
+                }
+                connection.call.antiSpam().remember(tips, System.currentTimeMillis());
                 send(connection.socket, Map.of(
                         "type", "tips",
-                        "tips", result.tips(),
+                        "tips", tips,
                         "source", result.source(),
-                        "latencyMs", result.latencyMs()
+                        "latencyMs", result.latencyMs(),
+                        "projectId", connection.call.projectId() == null ? "" : connection.call.projectId()
                 ));
                 Instant at = Instant.now();
-                List<CallLogRecord.TipDto> logged = result.tips().stream()
+                List<CallLogRecord.TipDto> logged = tips.stream()
                         .map((CoachTip tip) -> new CallLogRecord.TipDto(
                                 tip.type(),
                                 tip.text(),

@@ -4,8 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import lombok.RequiredArgsConstructor;
+import com.shadrin.sales_helper.coach.MarketFactsKnowledge;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,7 +24,6 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class MarketFactsAdminService {
 
     private static final String CLASSPATH = "sales-coach/knowledge/market-facts.json";
@@ -33,9 +33,62 @@ public class MarketFactsAdminService {
 
     private final ObjectMapper objectMapper;
     private final AdminProperties properties;
+    private final MarketFactsKnowledge marketFactsKnowledge;
+
+    public MarketFactsAdminService(
+            ObjectMapper objectMapper,
+            AdminProperties properties,
+            @Lazy MarketFactsKnowledge marketFactsKnowledge
+    ) {
+        this.objectMapper = objectMapper;
+        this.properties = properties;
+        this.marketFactsKnowledge = marketFactsKnowledge;
+    }
 
     public MarketFactsDocument get() throws IOException {
         return toDocument(readTree());
+    }
+
+    /**
+     * Ensures desktop template projects exist in «Наши проекты».
+     * Runs after the context is up to avoid circular init with MarketFactsKnowledge.
+     */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    void seedProjectTemplates() {
+        try {
+            MarketFactsDocument doc = toDocument(readTree());
+            List<MarketFactsDocument.FactCardDto> existing = safeList(doc.ourProjects());
+            Map<String, MarketFactsDocument.FactCardDto> byId = new LinkedHashMap<>();
+            for (MarketFactsDocument.FactCardDto card : existing) {
+                if (card.id() != null && !card.id().isBlank()) {
+                    byId.put(card.id(), card);
+                }
+            }
+            byId.remove("ours-federal-magazine");
+
+            boolean changed = existing.size() != byId.size();
+            for (MarketFactsDocument.FactCardDto seed : ProjectTemplates.defaults()) {
+                if (!byId.containsKey(seed.id())) {
+                    byId.put(seed.id(), seed);
+                    changed = true;
+                }
+            }
+            if (!changed) {
+                return;
+            }
+            MarketFactsDocument merged = new MarketFactsDocument(
+                    Math.max(doc.version(), 2),
+                    doc.comment(),
+                    doc.criteria(),
+                    doc.criteriaByType(),
+                    List.copyOf(byId.values()),
+                    doc.competitors()
+            );
+            save(merged);
+            log.info("Seeded project templates → {} ourProjects", byId.size());
+        } catch (Exception ex) {
+            log.warn("Could not seed project templates: {}", ex.getMessage());
+        }
     }
 
     public MarketFactsDocument save(MarketFactsDocument document) throws IOException {
@@ -72,6 +125,9 @@ public class MarketFactsAdminService {
                 size(document.competitors()),
                 target
         );
+        if (marketFactsKnowledge != null) {
+            marketFactsKnowledge.reload();
+        }
         return get();
     }
 

@@ -20,37 +20,51 @@ public class TipEngineService {
     private final LlmClient llmClient;
     private final CoachPromptLoader promptLoader;
     private final SalesKnowledgeBase knowledgeBase;
+    private final MarketFactsKnowledge marketFactsKnowledge;
     private final ObjectMapper objectMapper;
     private final int knowledgeHits;
+    private final int factHits;
     private final int maxTips;
 
     public TipEngineService(
             LlmClient llmClient,
             CoachPromptLoader promptLoader,
             SalesKnowledgeBase knowledgeBase,
+            MarketFactsKnowledge marketFactsKnowledge,
             ObjectMapper objectMapper,
             @Value("${sales-helper.coach.knowledge-hits:4}") int knowledgeHits,
+            @Value("${sales-helper.coach.fact-hits:3}") int factHits,
             @Value("${sales-helper.coach.max-tips:3}") int maxTips
     ) {
         this.llmClient = llmClient;
         this.promptLoader = promptLoader;
         this.knowledgeBase = knowledgeBase;
+        this.marketFactsKnowledge = marketFactsKnowledge;
         this.objectMapper = objectMapper;
         this.knowledgeHits = knowledgeHits;
+        this.factHits = factHits;
         this.maxTips = maxTips;
     }
 
     public TipResult suggest(List<TranscriptSegment> transcript) {
+        return suggest(transcript, null);
+    }
+
+    public TipResult suggest(List<TranscriptSegment> transcript, String projectId) {
         long started = System.nanoTime();
         Optional<TranscriptSegment> lastClient = lastClientSegment(transcript);
         if (lastClient.isEmpty()) {
             return TipResult.empty(elapsedMs(started));
         }
 
-        List<SalesKnowledgeBase.Hit> hits = knowledgeBase.search(lastClient.get().text(), knowledgeHits);
+        String clientText = lastClient.get().text();
+        List<SalesKnowledgeBase.Hit> hits = knowledgeBase.search(clientText, knowledgeHits);
+        List<MarketFactsKnowledge.Hit> facts = marketFactsKnowledge.search(clientText, factHits);
+        MarketFactsKnowledge.CardSnapshot selected =
+                projectId == null || projectId.isBlank() ? null : marketFactsKnowledge.findOurs(projectId);
 
         if (llmClient.isEnabled()) {
-            String userPrompt = CoachPromptBuilder.build(transcript, hits);
+            String userPrompt = CoachPromptBuilder.build(transcript, hits, facts, selected);
             Optional<List<CoachTip>> tips = llmClient.complete(promptLoader.systemPrompt(), userPrompt)
                     .flatMap(raw -> CoachTipParser.parse(objectMapper, raw, maxTips));
             if (tips.isPresent()) {

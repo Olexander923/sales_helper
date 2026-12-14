@@ -19,6 +19,11 @@ RUN --mount=type=cache,target=/root/.m2 mvn -q -B package -DskipTests
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 
+# MP3 → PCM for offline Vosk on uploaded call recordings.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 # Host-downloaded model (alphacephei.com is often blocked from RU VMs; use GitHub mirror).
 COPY models/vosk-model-small-ru-0.22 /models/vosk-model-small-ru-0.22
 

@@ -1,6 +1,6 @@
 {
   "name": "sales-helper-desktop",
-  "version": "0.1.0",
+  "version": "0.3.5",
   "private": true,
   "description": "Sales Helper — desktop UI for live call coaching (Windows)",
   "author": "sales_helper",
@@ -11,6 +11,7 @@
     "build": "vite build",
     "dist": "npm run build && electron-builder --win zip",
     "dist:nsis": "npm run build && electron-builder --win nsis",
+    "dist:publish": "npm run build && electron-builder --win nsis zip --publish never",
     "dist:dir": "npm run build && electron-builder --win dir"
   },
   "build": {
@@ -25,9 +26,23 @@
       "package.json"
     ],
     "extraResources": [],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "http://176.108.247.210/desktop-updates",
+        "useMultipleRangeRequest": false
+      }
+    ],
     "win": {
       "signAndEditExecutable": false,
+      "verifyUpdateCodeSignature": false,
       "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
         {
           "target": "zip",
           "arch": [
@@ -41,10 +56,12 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Sales Helper"
+      "shortcutName": "Sales Helper",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
     }
   },
   "dependencies": {
+    "electron-updater": "^6.3.9",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

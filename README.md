@@ -79,13 +79,14 @@ SALES_HELPER_WS_URL=ws://<vm-ip>:8100/ws/call npm start
 Сборка для локального Windows-ПК (zip, без установки):
 
 ```bash
-cd desktop && npm install && npm run dist
-# → desktop/release/Sales Helper-0.1.0-win-x64.zip
+# Актуальный установщик Windows + канал автообновления:
+# http://176.108.247.210:8100/desktop-updates/
+./scripts/publish-desktop.sh   # сборка NSIS/zip и выкладка на сервер
 ```
 
-Распакуйте на ПК и запустите `Sales Helper.exe`. Для STT/подсказок задайте `SALES_HELPER_WS_URL=ws://<vm-ip>:8100/ws/call`. Для проверки только UI бэкенд не обязателен. NSIS: `npm run dist:nsis` (на Windows или Linux с Wine).
+Скачайте `Sales Helper-Setup-….exe`, установите один раз. Дальше приложение само проверяет `/desktop-updates` и предлагает перезапуск. Portable zip — без автообновления. Подробнее: [`desktop/README.md`](desktop/README.md).
 
-Кнопка «Разговор»: микрофон → канал менеджера, WASAPI loopback (ffmpeg в PATH) → канал клиента. Подробнее: [`desktop/README.md`](desktop/README.md).
+Кнопка «Разговор»: микрофон → канал менеджера, WASAPI loopback (ffmpeg в PATH) → канал клиента.
 
 ## Тесты
 

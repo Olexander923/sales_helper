@@ -147,8 +147,13 @@ export function PlaybookPage() {
               value={(draft.keywords || []).join(', ')}
               onChange={(e) => setDraft({
                 ...draft,
-                keywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                // Не trim() на каждый символ — иначе нельзя набрать пробел внутри фразы
+                // («журналы не читают»). Пробелы после запятой только нормализуем.
+                keywords: e.target.value.split(',').map((part, idx) =>
+                  (idx === 0 ? part : part.replace(/^\s+/, ''))
+                ),
               })}
+              placeholder="дорого, не читают, только сибирь"
             />
           </label>
           <label>

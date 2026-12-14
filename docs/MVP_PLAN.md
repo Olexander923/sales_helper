@@ -5,7 +5,7 @@
 - Приложение с нуля, из equipment_order_tool переносим только LLM-паттерны: OpenAI-compatible клиент, правила в `AGENTS.md` + skills, база знаний в JSON.
 - STT: Vosk offline (`vosk-model-small-ru-0.22`), бесплатно, без облачных ключей.
 - LLM: Qwen / GigaChat через Cloud.ru Foundation Models (данные звонков остаются в РФ). DashScope — только для экспериментов без персональных данных.
-- Диаризация по каналам: микрофон = менеджер, loopback Zoiper = клиент. Два потока в SpeechKit, ML-диаризация не нужна.
+- Диаризация по каналам: микрофон = менеджер, loopback Phoner Lite/Zoiper = клиент. Два потока STT, ML-диаризация не нужна.
 - В живом звонке нет tool-loop: один вызов модели на реплику, бюджет ≤ 4 с; при сбое подсказка из плейбука.
 
 ## Неделя 1 — аудио и STT
@@ -14,14 +14,14 @@
 - [x] Electron: захват микрофона (AudioWorklet) + WASAPI loopback через ffmpeg (`loopback`), PCM 16 kHz mono, бинарные фреймы на бэкенд
 - [x] Backend: Vosk streaming STT, два канала, partial/final → tip engine
 - [x] Замер: `sttLatencyMs` в transcript + `POST /api/stt/smoke` (`phraseEndToTextMs`)
-- [ ] Проверка на Windows-ПК с Zoiper + ffmpeg в PATH
+- [ ] Проверка на Windows-ПК с Phoner Lite + ffmpeg в PATH
 
 ## Неделя 2 — подсказки
 
-- [ ] Реальные скрипты и возражения → `playbook.json`
-- [ ] RAG: pgvector + эмбеддинги вместо keyword-поиска
-- [ ] Tip engine на Qwen (Cloud.ru), подбор модели по латентности
-- [ ] Дедупликация подсказок, антиспам (не чаще раза в N секунд)
+- [x] Скрипты из загруженных звонков → live playbook (админка + ручное дозаполнение)
+- [x] RAG retrieval: keyword + локальный char 3-gram cosine (слот под pgvector/эмбеддинги позже)
+- [x] Tip engine на Cloud.ru LLM (live tips)
+- [x] Дедупликация + антиспам (`tip-cooldown-ms`, filler-фильтр)
 
 ## Неделя 3 — оверлей и CRM
 

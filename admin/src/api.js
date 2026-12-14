@@ -44,3 +44,44 @@ export async function uploadAttachment(cardId, file) {
   body.append('file', file);
   return api('/market-facts/attachments', { method: 'POST', body });
 }
+
+/**
+ * Upload MP3 with real upload progress (0–100).
+ * @param {File} file
+ * @param {(percent: number) => void} [onProgress]
+ */
+export function uploadCallMp3(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const body = new FormData();
+    body.append('file', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/call-uploads');
+    xhr.responseType = 'json';
+    xhr.setRequestHeader('Accept', 'application/json');
+    const token = getToken();
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable || typeof onProgress !== 'function') return;
+      const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+      onProgress(percent);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (typeof onProgress === 'function') onProgress(100);
+        resolve(xhr.response);
+        return;
+      }
+      const raw = typeof xhr.response === 'string'
+        ? xhr.response
+        : (xhr.response && (xhr.response.message || JSON.stringify(xhr.response)))
+          || xhr.responseText
+          || `${xhr.status} ${xhr.statusText}`;
+      reject(new Error(raw));
+    };
+    xhr.onerror = () => reject(new Error('Сеть: не удалось загрузить файл'));
+    xhr.onabort = () => reject(new Error('Загрузка отменена'));
+    xhr.send(body);
+  });
+}

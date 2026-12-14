@@ -4,6 +4,7 @@ node_modules/
 dist/
 out/
 release/
+desktop-updates/
 data/
 .idea/
 *.iml

@@ -2,6 +2,7 @@ package com.shadrin.sales_helper.coach;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shadrin.sales_helper.admin.AdminProperties;
+import com.shadrin.sales_helper.admin.MarketFactsAdminService;
 import com.shadrin.sales_helper.llm.LlmClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,13 +31,19 @@ class TipEngineServiceTest {
         knowledgeBase.load();
         assertThat(knowledgeBase.size()).isPositive();
 
+        MarketFactsAdminService factsAdmin = new MarketFactsAdminService(objectMapper, adminProperties, null);
+        MarketFactsKnowledge factsKnowledge = new MarketFactsKnowledge(factsAdmin);
+        factsKnowledge.load();
+
         LlmClient disabledLlm = new LlmClient("", "http://localhost", "test", 0.2, 1000, 100, 90000, 2500);
         engine = new TipEngineService(
                 disabledLlm,
                 new CoachPromptLoader("", adminProperties),
                 knowledgeBase,
+                factsKnowledge,
                 objectMapper,
                 4,
+                3,
                 3
         );
     }
@@ -70,8 +77,27 @@ class TipEngineServiceTest {
                 List.of()
         );
         assertThat(prompt).contains("Клиент: Пришлите КП на почту").contains("Подходящих записей нет");
+        assertThat(prompt).contains("Факты о нас и конкурентах");
         assertThat(new CoachPromptLoader("", adminProperties).systemPrompt())
                 .contains("Live Tip")
                 .contains("\"tips\"");
+    }
+
+    @Test
+    void regionObjectionSurfacesOurProjectsWithGeo() {
+        MarketFactsAdminService factsAdmin = new MarketFactsAdminService(new ObjectMapper(), adminProperties, null);
+        MarketFactsKnowledge facts = new MarketFactsKnowledge(factsAdmin);
+        facts.load();
+
+        List<MarketFactsKnowledge.Hit> hits = facts.search(
+                "У вас регионы не те, мы в центральной части, а вы только в Сибири",
+                3
+        );
+
+        assertThat(hits).isNotEmpty();
+        assertThat(hits.get(0).card().side()).isEqualTo("ours");
+        assertThat(hits.stream().anyMatch(h ->
+                h.card().facts().containsKey("regions") || h.card().facts().containsKey("geoAudience")
+        )).isTrue();
     }
 }

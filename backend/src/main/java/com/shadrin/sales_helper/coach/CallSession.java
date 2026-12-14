@@ -11,12 +11,31 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class CallSession {
 
     private final int windowSize;
+    private final TipAntiSpam antiSpam;
     private final Deque<TranscriptSegment> segments = new ArrayDeque<>();
     private final AtomicBoolean tipInFlight = new AtomicBoolean(false);
     private final AtomicBoolean tipPending = new AtomicBoolean(false);
+    private volatile String projectId;
 
     public CallSession(int windowSize) {
+        this(windowSize, new TipAntiSpam(12_000, 8));
+    }
+
+    public CallSession(int windowSize, TipAntiSpam antiSpam) {
         this.windowSize = windowSize;
+        this.antiSpam = antiSpam;
+    }
+
+    public TipAntiSpam antiSpam() {
+        return antiSpam;
+    }
+
+    public void setProjectId(String projectId) {
+        this.projectId = projectId == null || projectId.isBlank() ? null : projectId.trim();
+    }
+
+    public String projectId() {
+        return projectId;
     }
 
     public synchronized void add(TranscriptSegment segment) {
