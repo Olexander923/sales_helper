@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const CHANNEL_MANAGER = 0x01;
 const CHANNEL_CLIENT = 0x02;
 const RECONNECT_DELAY_MS = 2000;
+const MAX_TIPS = 30;
 
 function api() {
   return typeof window !== 'undefined' ? window.salesHelper : null;
@@ -23,11 +24,16 @@ export function useCallSession() {
   const [partialLine, setPartialLine] = useState(null);
   const [tips, setTips] = useState([]);
   const [selectedTipId, setSelectedTipId] = useState(null);
+  const [stage, setStage] = useState('');
+  const [ratings, setRatings] = useState({});
   const [elapsedSec, setElapsedSec] = useState(0);
   const [wsUrl, setWsUrl] = useState(
     () => api()?.backendWsUrl || 'ws://176.108.247.210/ws/call'
   );
   const [selectedProject, setSelectedProjectState] = useState(null);
+  const [client, setClientState] = useState(null);
+  const [crmResults, setCrmResults] = useState({ enabled: true, items: [], loading: false });
+  const clientRef = useRef(null);
 
   const socketRef = useRef(null);
   const selectedProjectRef = useRef(null);
@@ -75,6 +81,31 @@ export function useCallSession() {
     }
   }, []);
 
+  const rateTip = useCallback((tipId, value) => {
+    setRatings((prev) => ({ ...prev, [tipId]: value }));
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'feedback', tipId, value }));
+    }
+  }, []);
+
+  const searchClients = useCallback((q) => {
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      setCrmResults((prev) => ({ ...prev, loading: true }));
+      socket.send(JSON.stringify({ type: 'crm_search', q }));
+    }
+  }, []);
+
+  const setClient = useCallback((company) => {
+    clientRef.current = company;
+    setClientState(company);
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'set_client', companyId: company?.id || null }));
+    }
+  }, []);
+
   const sendProjectSelection = useCallback((project) => {
     const socket = socketRef.current;
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -113,6 +144,9 @@ export function useCallSession() {
           if (selectedProjectRef.current) {
             sendProjectSelection(selectedProjectRef.current);
           }
+          if (clientRef.current) {
+            socket.send(JSON.stringify({ type: 'set_client', companyId: clientRef.current.id }));
+          }
         }
       };
       socket.onclose = () => {
@@ -137,20 +171,41 @@ export function useCallSession() {
         } catch {
           return;
         }
-        if (message.type === 'tips' && Array.isArray(message.tips) && message.tips.length > 0) {
-          const mapped = message.tips.map((tip) => {
-            tipIdRef.current += 1;
-            return {
-              id: tipIdRef.current,
-              type: tip.type || 'tip',
-              text: tip.text || '',
-              source: message.source,
-              latencyMs: message.latencyMs,
-            };
-          });
-          setTips(mapped);
-          setSelectedTipId(mapped[0].id);
-          setStatusMessage(`tips ${message.source || ''} · ${message.latencyMs ?? '—'} ms`);
+        if ((message.type === 'tips' || message.type === 'tips_partial') && Array.isArray(message.tips)) {
+          const isDraft = message.type === 'tips_partial';
+          const runId = message.runId ?? `r${Date.now()}`;
+          const mapped = message.tips.map((tip, idx) => ({
+            id: tip.id || `${runId}-${idx}`,
+            runId,
+            type: tip.type || 'tip',
+            text: tip.text || '',
+            reply: tip.reply || '',
+            question: message.question || '',
+            source: message.source,
+            latencyMs: message.latencyMs,
+            draft: isDraft,
+          }));
+          // Newest run first; a run is replaced in place while it streams in. An empty final drops the draft.
+          setTips((prev) => [...mapped, ...prev.filter((t) => t.runId !== runId)].slice(0, MAX_TIPS));
+          if (mapped.length > 0) {
+            setSelectedTipId(mapped[0].id);
+          }
+          if (message.stage) {
+            setStage(message.stage);
+          }
+          if (!isDraft) {
+            setStatusMessage(`tips ${message.source || ''} · ${message.latencyMs ?? '—'} ms`);
+          }
+        } else if (message.type === 'crm_results') {
+          setCrmResults({ enabled: message.enabled !== false, items: message.items || [], loading: false });
+        } else if (message.type === 'client') {
+          // Server-confirmed card (with contacts / deals) replaces the lightweight search hit.
+          if (message.client && message.client.id && clientRef.current?.id === message.client.id) {
+            clientRef.current = message.client;
+            setClientState(message.client);
+          }
+        } else if (message.type === 'stage') {
+          setStage(message.stage || '');
         } else if (message.type === 'transcript') {
           const who = message.speaker === 'manager' ? 'М' : 'К';
           const line = {
@@ -264,6 +319,7 @@ export function useCallSession() {
   }, [ensureAudioContext, sendPcm]);
 
   const stopCapture = useCallback(async () => {
+    const wasCapturing = capturingRef.current;
     capturingRef.current = false;
     setCapturing(false);
     if (timerRef.current) {
@@ -290,7 +346,18 @@ export function useCallSession() {
       await micContextRef.current.close();
       micContextRef.current = null;
     }
-    setStatusMessage('захват остановлен');
+    // The socket outlives a call: tell the backend the call is over so it saves the log
+    // and starts the next call with a clean transcript / tip history.
+    const socket = socketRef.current;
+    if (wasCapturing && socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'end_call' }));
+    }
+    if (wasCapturing) {
+      // One client per call: the next call starts without a CRM card.
+      clientRef.current = null;
+      setClientState(null);
+    }
+    setStatusMessage('звонок завершён');
   }, []);
 
   const startCapture = useCallback(async () => {
@@ -301,6 +368,12 @@ export function useCallSession() {
     setCapturing(true);
     setElapsedSec(0);
     setErrorMessage('');
+    setTranscriptLines([]);
+    setPartialLine(null);
+    setTips([]);
+    setSelectedTipId(null);
+    setStage('');
+    setRatings({});
     setStatusMessage('запуск захвата…');
     timerRef.current = setInterval(() => {
       setElapsedSec((s) => s + 1);
@@ -335,8 +408,41 @@ export function useCallSession() {
     stopCapture();
   }, [stopCapture]);
 
+  // Mirror the latest run to the always-on-top overlay window.
+  useEffect(() => {
+    const helper = api();
+    if (!helper?.overlayState) {
+      return;
+    }
+    const latestRun = tips.length ? tips[0].runId : null;
+    const latest = tips.filter((t) => t.runId === latestRun);
+    helper.overlayState({
+      capturing,
+      stage,
+      question: latest[0]?.question || '',
+      tips: latest.map((t) => ({
+        id: t.id, type: t.type, text: t.text, reply: t.reply, draft: Boolean(t.draft),
+      })),
+    });
+  }, [tips, stage, capturing]);
+
+  useEffect(() => {
+    api()?.setOverlayVisible?.(capturing);
+  }, [capturing]);
+
+  useEffect(() => {
+    const helper = api();
+    if (!helper?.onOverlayRate) {
+      return undefined;
+    }
+    return helper.onOverlayRate(({ tipId, value }) => rateTip(tipId, value));
+  }, [rateTip]);
+
   return {
     online,
+    stage,
+    ratings,
+    rateTip,
     capturing,
     statusMessage,
     errorMessage,
@@ -350,6 +456,10 @@ export function useCallSession() {
     wsUrl,
     selectedProject,
     setSelectedProject,
+    client,
+    setClient,
+    crmResults,
+    searchClients,
     toggleConversation,
     sendSegment,
     stopCapture,

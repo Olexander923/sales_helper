@@ -2,7 +2,9 @@ package com.shadrin.sales_helper.admin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shadrin.sales_helper.coach.TranscriptSegment;
 import com.shadrin.sales_helper.stt.SttSessionFactory;
+import com.shadrin.sales_helper.stt.SttStream;
 import com.shadrin.sales_helper.stt.VoskProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,8 +45,9 @@ public class Mp3TranscribeService {
         if (!sttSessionFactory.isConfigured()) {
             throw new IllegalStateException("Vosk STT не настроен — нельзя разобрать MP3");
         }
+        boolean gigaam = sttSessionFactory.usesGigaAm();
         Model model = voskModel.getIfAvailable();
-        if (model == null) {
+        if (!gigaam && model == null) {
             throw new IllegalStateException("Модель Vosk недоступна");
         }
         if (!Files.isRegularFile(mp3File)) {
@@ -66,17 +69,21 @@ public class Mp3TranscribeService {
 
         List<String> phrases = new ArrayList<>();
         long bytes = 0;
-        try (Recognizer recognizer = new Recognizer(model, sampleRate);
-             InputStream audio = new BufferedInputStream(process.getInputStream())) {
-            byte[] buf = new byte[CHUNK];
-            int n;
-            while ((n = audio.read(buf)) > 0) {
-                bytes += n;
-                if (recognizer.acceptWaveForm(buf, n)) {
-                    appendPhrase(phrases, recognizer.getResult());
+        if (gigaam) {
+            bytes = transcribeWithGigaAm(process, phrases);
+        } else {
+            try (Recognizer recognizer = new Recognizer(model, sampleRate);
+                 InputStream audio = new BufferedInputStream(process.getInputStream())) {
+                byte[] buf = new byte[CHUNK];
+                int n;
+                while ((n = audio.read(buf)) > 0) {
+                    bytes += n;
+                    if (recognizer.acceptWaveForm(buf, n)) {
+                        appendPhrase(phrases, recognizer.getResult());
+                    }
                 }
+                appendPhrase(phrases, recognizer.getFinalResult());
             }
-            appendPhrase(phrases, recognizer.getFinalResult());
         }
 
         String stderr = new String(process.getErrorStream().readAllBytes());
@@ -97,6 +104,32 @@ public class Mp3TranscribeService {
         }
         log.info("Transcribed {}: {} chars, ~{}s", mp3File.getFileName(), text.length(), durationSec);
         return new TranscriptResult(text, durationSec);
+    }
+
+    /** Whole recording through the GigaAM sidecar as fast as it accepts audio; finals are the phrases. */
+    private long transcribeWithGigaAm(Process process, List<String> phrases) throws IOException {
+        List<String> collected = java.util.Collections.synchronizedList(new ArrayList<>());
+        long bytes = 0;
+        try (InputStream audio = new BufferedInputStream(process.getInputStream());
+             SttStream session = sttSessionFactory.open(
+                     TranscriptSegment.Speaker.CLIENT,
+                     hypothesis -> {
+                         if (hypothesis.isFinal() && !hypothesis.text().isBlank()) {
+                             collected.add(hypothesis.text().trim());
+                         }
+                     },
+                     err -> log.warn("GigaAM upload stream: {}", err),
+                     java.time.Duration.ofMinutes(5)
+             )) {
+            byte[] buf = new byte[3200 * 5];
+            int n;
+            while ((n = audio.read(buf)) > 0) {
+                bytes += n;
+                session.sendPcm(buf, 0, n);
+            }
+        }
+        phrases.addAll(collected);
+        return bytes;
     }
 
     private void appendPhrase(List<String> phrases, String json) {

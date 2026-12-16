@@ -802,3 +802,121 @@ input {
     grid-template-columns: 1fr;
   }
 }
+
+.tip-item .tip-question {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tip-item .tip-text {
+  display: block;
+}
+
+.full-answer .full-question {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.full-answer .full-reply {
+  font-size: 1.05rem;
+}
+
+.full-answer .full-hint {
+  margin-top: 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.stage-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 2px 0 10px;
+}
+
+.stage-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.stage-chip.active {
+  color: #fff;
+  background: var(--accent-soft);
+  border-color: rgba(59, 130, 246, 0.55);
+}
+
+.tip-item.draft {
+  opacity: 0.8;
+}
+
+.rate-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.rate-row button {
+  border: 1px solid var(--border);
+  background: transparent;
+  border-radius: 8px;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 1rem;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.rate-row button.on {
+  background: var(--accent-soft);
+  opacity: 1;
+}
+
+.btn-client {
+  max-width: 220px;
+}
+
+.crm-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+}
+
+.crm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.crm-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  cursor: pointer;
+}
+
+.crm-item:hover {
+  background: rgba(99, 102, 241, 0.2);
+}

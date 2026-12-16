@@ -14,6 +14,13 @@ contextBridge.exposeInMainWorld('salesHelper', {
     ipcRenderer.on('app:update', listener);
     return () => ipcRenderer.removeListener('app:update', listener);
   },
+  setOverlayVisible: (visible) => ipcRenderer.invoke('overlay:set-visible', visible),
+  overlayState: (state) => ipcRenderer.send('overlay:state', state),
+  onOverlayRate: (handler) => {
+    const listener = (_event, payload) => handler(payload);
+    ipcRenderer.on('overlay:rate', listener);
+    return () => ipcRenderer.removeListener('overlay:rate', listener);
+  },
   listProjects: () => ipcRenderer.invoke('projects:list'),
   startLoopback: () => ipcRenderer.invoke('audio:start-loopback'),
   stopLoopback: () => ipcRenderer.invoke('audio:stop-loopback'),

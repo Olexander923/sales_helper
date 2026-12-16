@@ -45,9 +45,9 @@ cp -f "$DESKTOP/release/Sales Helper-${VERSION}-win-x64.zip" "$OUT_HOST/" 2>/dev
   echo "</ul><p>Канал автообновления: <code>latest.yml</code></p>"
 } > "$OUT_HOST/index.html"
 
-echo "Publishing into $CONTAINER:/data/desktop-updates …"
-docker exec "$CONTAINER" mkdir -p /data/desktop-updates
-docker cp "$OUT_HOST/." "$CONTAINER:/data/desktop-updates/"
+# $OUT_HOST is bind-mounted into the backend container as /data/desktop-updates,
+# so the copy above already published the files (docker cp onto the mount truncates them).
+echo "Published via bind mount: $OUT_HOST -> $CONTAINER:/data/desktop-updates"
 
 echo "Feed check:"
 curl -sI "http://127.0.0.1:8100/desktop-updates/latest.yml" | head -5

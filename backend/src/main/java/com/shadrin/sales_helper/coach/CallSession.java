@@ -16,6 +16,8 @@ public class CallSession {
     private final AtomicBoolean tipInFlight = new AtomicBoolean(false);
     private final AtomicBoolean tipPending = new AtomicBoolean(false);
     private volatile String projectId;
+    private volatile String stage;
+    private volatile com.shadrin.sales_helper.crm.ClientContext client;
 
     public CallSession(int windowSize) {
         this(windowSize, new TipAntiSpam(12_000, 8));
@@ -32,6 +34,22 @@ public class CallSession {
 
     public void setProjectId(String projectId) {
         this.projectId = projectId == null || projectId.isBlank() ? null : projectId.trim();
+    }
+
+    public com.shadrin.sales_helper.crm.ClientContext client() {
+        return client;
+    }
+
+    public void setClient(com.shadrin.sales_helper.crm.ClientContext client) {
+        this.client = client;
+    }
+
+    public String stage() {
+        return stage;
+    }
+
+    public void setStage(String stage) {
+        this.stage = stage;
     }
 
     public String projectId() {

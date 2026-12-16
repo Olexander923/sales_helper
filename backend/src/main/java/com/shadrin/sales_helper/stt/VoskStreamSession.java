@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  * One Vosk recognizer for a single speaker channel (mic or Zoiper loopback).
  */
 @Slf4j
-public class VoskStreamSession implements AutoCloseable {
+public class VoskStreamSession implements SttStream {
 
     private final TranscriptSegment.Speaker speaker;
     private final Consumer<SttHypothesis> listener;
@@ -43,10 +43,12 @@ public class VoskStreamSession implements AutoCloseable {
         log.info("Vosk {} stream opened ({} Hz)", speaker, sampleRate);
     }
 
+    @Override
     public boolean isOpen() {
         return open.get();
     }
 
+    @Override
     public synchronized void sendPcm(byte[] pcm, int offset, int length) {
         if (!open.get() || length <= 0) {
             return;

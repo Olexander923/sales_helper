@@ -5,11 +5,15 @@ import { PlaybookPage } from './pages/PlaybookPage';
 import { FactsPage } from './pages/FactsPage';
 import { RulesPage } from './pages/RulesPage';
 import { CallUploadPage } from './pages/CallUploadPage';
+import { KnowledgePage } from './pages/KnowledgePage';
+import { FeedbackPage } from './pages/FeedbackPage';
 
 const TABS = [
   { id: 'playbook', label: 'Плейбук' },
   { id: 'competitors', label: 'Конкуренты' },
   { id: 'our-projects', label: 'Наши проекты' },
+  { id: 'knowledge', label: 'База знаний' },
+  { id: 'feedback', label: 'Оценки подсказок' },
   { id: 'rules', label: 'Правила' },
   { id: 'call-uploads', label: 'Загрузка и анализ звонков' },
 ];
@@ -127,6 +131,8 @@ export default function App() {
         {tab === 'playbook' && <PlaybookPage />}
         {tab === 'competitors' && <FactsPage kind="competitors" />}
         {tab === 'our-projects' && <FactsPage kind="ourProjects" />}
+        {tab === 'knowledge' && <KnowledgePage />}
+        {tab === 'feedback' && <FeedbackPage />}
         {tab === 'rules' && <RulesPage />}
         {tab === 'call-uploads' && <CallUploadPage />}
       </main>

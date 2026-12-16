@@ -18,6 +18,13 @@ public class TipAntiSpam {
             "алло", "слушаю", "мм", "эм", "ну", "так", "ладно"
     );
 
+    private static final List<String> IVR_MARKERS = List.of(
+            "нажмите", "наберите", "выберите один из пунктов", "внутренний номер", "внутренней номер",
+            "оставайтесь на линии", "дождитесь ответа", "после звукового сигнала", "после сигнала",
+            "абонент недоступен", "абонент временно", "автоответчик", "оставьте сообщение",
+            "для связи с", "ваш звонок очень важен", "все операторы заняты", "соединяем вас"
+    );
+
     private final long cooldownMs;
     private final int recentLimit;
     private final Deque<String> recentKeys = new ArrayDeque<>();
@@ -46,6 +53,22 @@ public class TipAntiSpam {
         }
         String[] words = compact.split(" ");
         return words.length <= 2 && FILLERS.contains(words[0]);
+    }
+
+    /**
+     * Voicemail / IVR menu / "subscriber unavailable" speech: nobody to coach against, so no tips.
+     */
+    public boolean isAutoresponder(String clientText) {
+        if (clientText == null) {
+            return false;
+        }
+        String t = clientText.toLowerCase(Locale.ROOT).replace('ё', 'е');
+        for (String marker : IVR_MARKERS) {
+            if (t.contains(marker)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean cooldownActive(long nowMs) {

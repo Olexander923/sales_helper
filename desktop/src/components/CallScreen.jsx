@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TemplateModal } from './TemplateModal';
+import { ClientModal } from './ClientModal';
 import { fetchProjects } from '../api/projects';
 
 export function CallScreen({ session }) {
@@ -20,10 +21,18 @@ export function CallScreen({ session }) {
     wsUrl,
     selectedProject,
     setSelectedProject,
+    stage,
+    ratings,
+    rateTip,
+    client,
+    setClient,
+    crmResults,
+    searchClients,
   } = session;
 
   const [devText, setDevText] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [clientModalOpen, setClientModalOpen] = useState(false);
   const [projects, setProjects] = useState([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [projectsError, setProjectsError] = useState('');
@@ -83,6 +92,20 @@ export function CallScreen({ session }) {
           {selectedProject ? selectedProject.name : 'Выбрать шаблон'}
         </button>
 
+        <button
+          type="button"
+          className={`btn-template btn-client ${client ? 'has-project' : ''}`}
+          onClick={() => setClientModalOpen(true)}
+          title={client ? `Клиент: ${client.name} (нажмите, чтобы сменить)` : 'Выбрать клиента из CRM'}
+        >
+          {client ? `☎ ${client.name}` : '☎ Клиент'}
+        </button>
+        {client && (
+          <button type="button" className="icon-btn" onClick={() => setClient(null)} title="Убрать клиента">
+            ✕
+          </button>
+        )}
+
         <div className="toolbar-controls">
           <div className="media-cluster" aria-label="Медиа">
             <button type="button" className="icon-btn" disabled title="Камера (скоро)">
@@ -128,6 +151,14 @@ export function CallScreen({ session }) {
 
       {statusMessage && !errorMessage && <div className="banner info">{statusMessage}</div>}
 
+      <div className="stage-row" aria-label="Этап звонка">
+        {STAGES.map((item) => (
+          <span key={item.id} className={`stage-chip ${stage === item.id ? 'active' : ''}`}>
+            {item.label}
+          </span>
+        ))}
+      </div>
+
       <section className="transcript-panel">
         <div className="panel-head">Транскрипция</div>
         <div className="transcript-body">
@@ -154,7 +185,7 @@ export function CallScreen({ session }) {
 
       <div className="split-panels">
         <section className="side-panel">
-          <div className="panel-head">Вопросы и ответы</div>
+          <div className="panel-head">Вопросы клиента и подсказки</div>
           <div className="panel-body">
             {tips.length === 0 ? (
               <p className="muted">Подсказки появятся здесь после реплик клиента</p>
@@ -164,10 +195,11 @@ export function CallScreen({ session }) {
                   <li key={tip.id}>
                     <button
                       type="button"
-                      className={`tip-item ${selectedTipId === tip.id ? 'selected' : ''} ${tip.type}`}
+                      className={`tip-item ${selectedTipId === tip.id ? 'selected' : ''} ${tip.type} ${tip.draft ? 'draft' : ''}`}
                       onClick={() => setSelectedTipId(tip.id)}
                     >
-                      {tip.text}
+                      {tip.question && <span className="tip-question">К: {tip.question}</span>}
+                      <span className="tip-text">{tip.text}</span>
                     </button>
                   </li>
                 ))}
@@ -177,15 +209,40 @@ export function CallScreen({ session }) {
         </section>
 
         <section className="side-panel">
-          <div className="panel-head">Полный ответ</div>
+          <div className="panel-head">Что сказать</div>
           <div className="panel-body full-answer">
             {selectedTip ? (
               <>
                 <div className={`tip-type ${selectedTip.type}`}>{labelForType(selectedTip.type)}</div>
-                <p>{selectedTip.text}</p>
+                {selectedTip.question && <p className="full-question">Клиент: {selectedTip.question}</p>}
+                <p className="full-reply">
+                  {selectedTip.reply || selectedTip.text}
+                  {selectedTip.draft ? ' …' : ''}
+                </p>
+                {selectedTip.reply && <p className="full-hint">Подсказка: {selectedTip.text}</p>}
+                {!selectedTip.draft && (
+                  <div className="rate-row">
+                    <button
+                      type="button"
+                      className={ratings[selectedTip.id] === 1 ? 'on' : ''}
+                      onClick={() => rateTip(selectedTip.id, ratings[selectedTip.id] === 1 ? 0 : 1)}
+                      title="Подсказка помогла"
+                    >
+                      👍
+                    </button>
+                    <button
+                      type="button"
+                      className={ratings[selectedTip.id] === -1 ? 'on' : ''}
+                      onClick={() => rateTip(selectedTip.id, ratings[selectedTip.id] === -1 ? 0 : -1)}
+                      title="Мимо"
+                    >
+                      👎
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
-              <p className="muted">Выберите подсказку слева для просмотра полного ответа</p>
+              <p className="muted">Выберите подсказку слева — здесь будет готовая реплика</p>
             )}
           </div>
         </section>
@@ -202,6 +259,17 @@ export function CallScreen({ session }) {
         </button>
       </form>
 
+      <ClientModal
+        open={clientModalOpen}
+        results={crmResults}
+        onSearch={searchClients}
+        onSelect={(c) => {
+          setClient(c);
+          setClientModalOpen(false);
+        }}
+        onClose={() => setClientModalOpen(false)}
+      />
+
       <TemplateModal
         open={modalOpen}
         projects={projects}
@@ -214,6 +282,14 @@ export function CallScreen({ session }) {
     </div>
   );
 }
+
+const STAGES = [
+  { id: 'opening', label: 'Знакомство' },
+  { id: 'needs', label: 'Потребности' },
+  { id: 'presentation', label: 'Презентация' },
+  { id: 'objections', label: 'Возражения' },
+  { id: 'closing', label: 'Договорённости' },
+];
 
 function labelForType(type) {
   if (type === 'objection') return 'Возражение';

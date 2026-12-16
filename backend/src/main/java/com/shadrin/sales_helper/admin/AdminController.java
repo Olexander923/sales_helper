@@ -141,6 +141,36 @@ public class AdminController {
         return callLogService.list();
     }
 
+    /** Thumbs up/down on tips: totals per playbook entry / source plus the latest rated tips. */
+    @GetMapping("/feedback")
+    public Map<String, Object> feedback() {
+        Map<String, int[]> perSource = new java.util.TreeMap<>();
+        List<Map<String, Object>> recent = new java.util.ArrayList<>();
+        for (CallLogRecord call : callLogService.all()) {
+            for (CallLogRecord.TipDto tip : call.tips()) {
+                if (tip.feedback() == null) {
+                    continue;
+                }
+                String key = tip.sourceId() == null || tip.sourceId().isBlank() ? "(модель, без записи плейбука)" : tip.sourceId();
+                int[] counts = perSource.computeIfAbsent(key, k -> new int[2]);
+                counts[tip.feedback() > 0 ? 0 : 1]++;
+                if (recent.size() < 60) {
+                    Map<String, Object> row = new java.util.LinkedHashMap<>();
+                    row.put("callId", call.id());
+                    row.put("at", tip.at());
+                    row.put("sourceId", tip.sourceId());
+                    row.put("text", tip.text());
+                    row.put("reply", tip.reply());
+                    row.put("feedback", tip.feedback());
+                    recent.add(row);
+                }
+            }
+        }
+        List<Map<String, Object>> sources = new java.util.ArrayList<>();
+        perSource.forEach((k, v) -> sources.add(Map.of("source", k, "up", v[0], "down", v[1])));
+        return Map.of("sources", sources, "recent", recent);
+    }
+
     @GetMapping("/calls/{id}")
     public CallLogRecord call(@PathVariable String id) {
         return callLogService.get(id)

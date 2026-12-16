@@ -45,8 +45,16 @@ sales-helper:
     fact-hits: ${SALES_COACH_FACT_HITS:3}
     max-tips: ${SALES_COACH_MAX_TIPS:3}
     # Live tip antispam: min gap between tip pushes + how many recent tips to suppress.
-    tip-cooldown-ms: ${SALES_COACH_TIP_COOLDOWN_MS:12000}
+    tip-cooldown-ms: ${SALES_COACH_TIP_COOLDOWN_MS:6000}
     tip-dedup-size: ${SALES_COACH_TIP_DEDUP_SIZE:8}
+  salesap:
+    # Read-only CRM context (company card, contacts, deals). Empty token = feature off.
+    url: ${SALESAP_API_URL:https://app.salesap.ru/api/v1}
+    token: ${SALESAP_API_TOKEN:}
+  stt:
+    # gigaam = sidecar container (sales-helper-stt, Sber GigaAM, CPU); vosk = in-process fallback.
+    engine: ${STT_ENGINE:vosk}
+    gigaam-url: ${GIGAAM_URL:ws://localhost:8200/stt}
   vosk:
     # Free offline Russian STT. Model directory must contain am/, conf/, graph/, ivector/.
     enabled: ${VOSK_ENABLED:true}

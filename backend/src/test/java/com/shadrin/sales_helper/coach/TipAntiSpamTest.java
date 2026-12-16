@@ -26,4 +26,12 @@ class TipAntiSpamTest {
         ));
         assertThat(filtered).extracting(CoachTip::sourceId).containsExactly("step-close");
     }
+
+    @Test
+    void detectsIvrMenuAsAutoresponder() {
+        TipAntiSpam spam = new TipAntiSpam(12_000, 8);
+        assertThat(spam.isAutoresponder("выберите один из пунктов меню или наберите внутренней номер")).isTrue();
+        assertThat(spam.isAutoresponder("для связи с управляющей компанией нажмите четыре")).isTrue();
+        assertThat(spam.isAutoresponder("а кто это, по какому вопросу")).isFalse();
+    }
 }

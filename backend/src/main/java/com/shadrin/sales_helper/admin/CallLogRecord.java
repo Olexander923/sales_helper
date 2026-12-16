@@ -16,7 +16,20 @@ public record CallLogRecord(
     public record SegmentDto(String speaker, String text, Instant at) {
     }
 
-    public record TipDto(String type, String text, String sourceId, String source, long latencyMs, Instant at) {
+    public record TipDto(
+            String type,
+            String text,
+            String sourceId,
+            String source,
+            long latencyMs,
+            Instant at,
+            String tipId,
+            String reply,
+            Integer feedback
+    ) {
+        public TipDto withFeedback(Integer value) {
+            return new TipDto(type, text, sourceId, source, latencyMs, at, tipId, reply, value);
+        }
     }
 
     public record Summary(

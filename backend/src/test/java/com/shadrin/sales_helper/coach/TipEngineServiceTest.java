@@ -3,6 +3,7 @@ package com.shadrin.sales_helper.coach;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shadrin.sales_helper.admin.AdminProperties;
 import com.shadrin.sales_helper.admin.MarketFactsAdminService;
+import com.shadrin.sales_helper.llm.EmbeddingClient;
 import com.shadrin.sales_helper.llm.LlmClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ class TipEngineServiceTest {
         MarketFactsKnowledge factsKnowledge = new MarketFactsKnowledge(factsAdmin);
         factsKnowledge.load();
 
+        EmbeddingClient embeddings = new EmbeddingClient("", "http://localhost", "test", 100);
         LlmClient disabledLlm = new LlmClient("", "http://localhost", "test", 0.2, 1000, 100, 90000, 2500);
         engine = new TipEngineService(
                 disabledLlm,
@@ -42,6 +44,8 @@ class TipEngineServiceTest {
                 knowledgeBase,
                 factsKnowledge,
                 objectMapper,
+                new KnowledgeDocsService(adminProperties, objectMapper, embeddings),
+                embeddings,
                 4,
                 3,
                 3
@@ -57,6 +61,36 @@ class TipEngineServiceTest {
 
         assertThat(result.source()).isEqualTo("knowledge");
         assertThat(result.tips()).first().extracting(CoachTip::sourceId).isEqualTo("obj-price");
+    }
+
+    @Test
+    void whoIsCallingMatchesIntroAndCarriesReadyReply() {
+        TipResult result = engine.suggest(List.of(
+                new TranscriptSegment(MANAGER, "Скажите, мне бы услышать Данила", true),
+                new TranscriptSegment(CLIENT, "А кто это, по какому вопросу?", true)
+        ));
+
+        assertThat(result.tips()).first().extracting(CoachTip::sourceId).isEqualTo("intro-who");
+        assertThat(result.tips().get(0).reply()).isNotBlank();
+    }
+
+    @Test
+    void greetingDoesNotTriggerNextStepTip() {
+        TipResult result = engine.suggest(List.of(
+                new TranscriptSegment(MANAGER, "Здравствуйте", true),
+                new TranscriptSegment(CLIENT, "Добрый день, хорошо", true)
+        ));
+
+        assertThat(result.tips()).extracting(CoachTip::sourceId).doesNotContain("step-close");
+    }
+
+    @Test
+    void fallbackIgnoresFuzzyOnlyMatches() {
+        TipResult result = engine.suggest(List.of(
+                new TranscriptSegment(CLIENT, "выберите один из пунктов меню отдел продаж металлопроката тендерный отдел", true)
+        ));
+
+        assertThat(result.tips()).isEmpty();
     }
 
     @Test

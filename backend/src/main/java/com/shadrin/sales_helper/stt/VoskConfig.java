@@ -15,7 +15,7 @@ import java.nio.file.Path;
 
 @Slf4j
 @Configuration
-@EnableConfigurationProperties(VoskProperties.class)
+@EnableConfigurationProperties({VoskProperties.class, SttProperties.class})
 public class VoskConfig {
 
     private Model model;

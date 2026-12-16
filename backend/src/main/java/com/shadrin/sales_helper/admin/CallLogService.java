@@ -57,6 +57,10 @@ public class CallLogService {
         return records.stream().map(CallLogRecord.Summary::from).toList();
     }
 
+    public List<CallLogRecord> all() {
+        return List.copyOf(records);
+    }
+
     public Optional<CallLogRecord> get(String id) {
         return records.stream().filter(r -> r.id().equals(id)).findFirst();
     }
@@ -113,6 +117,10 @@ public class CallLogService {
             this.id = id;
         }
 
+        public synchronized boolean hasContent() {
+            return !transcript.isEmpty() || !tips.isEmpty();
+        }
+
         public synchronized void addSegment(String speaker, String text) {
             if (text == null || text.isBlank()) {
                 return;
@@ -122,6 +130,17 @@ public class CallLogService {
 
         public synchronized void addTips(List<CallLogRecord.TipDto> batch) {
             tips.addAll(batch);
+        }
+
+        /** @return true if a tip with this id exists in the call */
+        public synchronized boolean setFeedback(String tipId, int value) {
+            for (int i = 0; i < tips.size(); i++) {
+                if (tipId != null && tipId.equals(tips.get(i).tipId())) {
+                    tips.set(i, tips.get(i).withFeedback(value == 0 ? null : value));
+                    return true;
+                }
+            }
+            return false;
         }
 
         public synchronized CallLogRecord snapshotFinish(CallLogService store) {

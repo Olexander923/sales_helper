@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, session } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, session, globalShortcut, screen } = require('electron');
 const path = require('path');
 const { LoopbackCapture } = require('./audio/loopback');
 const { ensureFfmpeg, findReadyFfmpeg } = require('./audio/ensureFfmpeg');
@@ -13,6 +13,9 @@ const FFMPEG_PATH = process.env.SALES_HELPER_FFMPEG || 'ffmpeg';
 const isDev = !app.isPackaged && process.env.ELECTRON_DEV !== '0';
 
 let mainWindow = null;
+let overlayWindow = null;
+let lastOverlayState = null;
+let overlayWanted = false;
 let loopback = null;
 let updaterApi = null;
 let lastUpdateEvent = { status: 'idle', message: '' };
@@ -106,6 +109,79 @@ function installSystemAudioLoopbackHandler() {
   }, { useSystemPicker: false });
 }
 
+function createOverlayWindow() {
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    return overlayWindow;
+  }
+  const { workArea } = screen.getPrimaryDisplay();
+  const width = 440;
+  overlayWindow = new BrowserWindow({
+    width,
+    height: 380,
+    x: workArea.x + workArea.width - width - 12,
+    y: workArea.y + 12,
+    frame: false,
+    transparent: true,
+    resizable: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    show: false,
+    hasShadow: false,
+    title: 'Sales Helper — подсказки',
+    webPreferences: {
+      preload: path.join(__dirname, 'overlay-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+  overlayWindow.setVisibleOnAllWorkspaces?.(true);
+  const file = isDev
+    ? path.join(__dirname, '..', 'public', 'overlay.html')
+    : path.join(__dirname, '..', 'dist', 'overlay.html');
+  overlayWindow.loadFile(file);
+  overlayWindow.webContents.on('did-finish-load', () => {
+    if (lastOverlayState) {
+      overlayWindow.webContents.send('overlay:state', lastOverlayState);
+    }
+  });
+  overlayWindow.on('closed', () => {
+    overlayWindow = null;
+  });
+  return overlayWindow;
+}
+
+function setOverlayVisible(visible) {
+  overlayWanted = visible;
+  if (visible) {
+    const win = createOverlayWindow();
+    win.showInactive();
+  } else if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.hide();
+  }
+}
+
+ipcMain.handle('overlay:set-visible', (_event, visible) => {
+  setOverlayVisible(Boolean(visible));
+  return { ok: true };
+});
+
+ipcMain.on('overlay:state', (_event, state) => {
+  lastOverlayState = state;
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('overlay:state', state);
+  }
+});
+
+ipcMain.on('overlay:rate', (_event, payload) => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('overlay:rate', payload);
+  }
+});
+
+ipcMain.on('overlay:hide', () => setOverlayVisible(false));
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -131,6 +207,9 @@ function createMainWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.destroy();
+    }
   });
 }
 
@@ -231,10 +310,19 @@ ipcMain.handle('projects:list', async () => {
 app.whenReady().then(() => {
   installSystemAudioLoopbackHandler();
   createMainWindow();
+  // Hide / show the tips overlay during a call.
+  globalShortcut.register('CommandOrControl+Alt+H', () => {
+    const visible = overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible();
+    setOverlayVisible(!visible);
+  });
   updaterApi = setupAutoUpdater({
     backendWsUrl: BACKEND_WS_URL,
     send: sendUpdateEvent,
   });
+});
+
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
 });
 
 app.on('window-all-closed', () => {

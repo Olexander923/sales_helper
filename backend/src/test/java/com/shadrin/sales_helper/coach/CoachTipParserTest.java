@@ -33,6 +33,25 @@ class CoachTipParserTest {
     }
 
     @Test
+    void parsesReadyReply() {
+        String raw = "{\"tips\":[{\"type\":\"question\",\"text\":\"Представься\",\"sourceId\":\"intro-who\",\"reply\":\"Меня зовут Иван, звоню по рекламе.\"}]}";
+
+        Optional<List<CoachTip>> tips = CoachTipParser.parse(objectMapper, raw, 3);
+
+        assertThat(tips).isPresent();
+        assertThat(tips.get().get(0).reply()).isEqualTo("Меня зовут Иван, звоню по рекламе.");
+    }
+
+    @Test
+    void parsesStageAndIgnoresUnknownStage() {
+        var ok = CoachTipParser.parseResult(objectMapper, "{\"stage\":\"needs\",\"tips\":[]}", 3);
+        var bad = CoachTipParser.parseResult(objectMapper, "{\"stage\":\"weird\",\"tips\":[]}", 3);
+        assertThat(ok).isPresent();
+        assertThat(ok.get().stage()).isEqualTo("needs");
+        assertThat(bad.get().stage()).isNull();
+    }
+
+    @Test
     void emptyTipsListIsValid() {
         assertThat(CoachTipParser.parse(objectMapper, "{\"tips\":[]}", 3)).contains(List.of());
     }

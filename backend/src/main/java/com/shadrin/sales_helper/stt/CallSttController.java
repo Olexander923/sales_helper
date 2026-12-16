@@ -35,7 +35,7 @@ public class CallSttController {
     @GetMapping("/status")
     public Map<String, Object> status() {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("provider", "vosk");
+        body.put("provider", sessionFactory.engine());
         body.put("configured", sessionFactory.isConfigured());
         body.put("modelPath", properties.modelPath());
         body.put("sampleRate", properties.sampleRate());
@@ -46,7 +46,7 @@ public class CallSttController {
     @PostMapping("/smoke")
     public Map<String, Object> smoke() throws Exception {
         if (!sessionFactory.isConfigured()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Vosk STT is not configured");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "STT is not configured");
         }
 
         byte[] wav = StreamUtils.copyToByteArray(new ClassPathResource("samples/speech-ru.wav").getInputStream());
@@ -59,7 +59,7 @@ public class CallSttController {
         AtomicLong firstFinalLatency = new AtomicLong(-1);
         AtomicReference<String> streamError = new AtomicReference<>();
 
-        try (VoskStreamSession session = sessionFactory.open(
+        try (SttStream session = sessionFactory.open(
                 com.shadrin.sales_helper.coach.TranscriptSegment.Speaker.CLIENT,
                 hypothesis -> {
                     if (hypothesis.isFinal() && hypothesis.text() != null && !hypothesis.text().isBlank()) {
@@ -84,7 +84,7 @@ public class CallSttController {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("ok", streamError.get() == null && !finals.isEmpty());
-        body.put("provider", "vosk");
+        body.put("provider", sessionFactory.engine());
         body.put("sampleRate", (int) format.getSampleRate());
         body.put("bytesSent", pcm.length);
         body.put("finals", finals.stream().map(SttHypothesis::text).toList());

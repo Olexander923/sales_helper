@@ -11,6 +11,8 @@ services:
         required: false
     environment:
       SALES_DATA_DIR: /data
+      STT_ENGINE: ${STT_ENGINE:-gigaam}
+      GIGAAM_URL: ws://sales-helper-stt:8200/stt
     volumes:
       - sales-helper-data:/data
       # Host copy of Electron installers (publish-desktop.sh also docker-cp's here).
@@ -18,6 +20,17 @@ services:
     ports:
       - "8100:8100"
     restart: unless-stopped
+    depends_on:
+      - sales-helper-stt
+
+  # GigaAM (Sber) speech recognition, CPU, ONNX via sherpa-onnx. Backend streams PCM here.
+  sales-helper-stt:
+    build:
+      context: ./stt
+    container_name: sales_helper_stt
+    restart: unless-stopped
+    environment:
+      STT_THREADS: ${STT_THREADS:-3}
 
 volumes:
   sales-helper-data:
